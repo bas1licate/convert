@@ -272,8 +272,8 @@ export function encodeUTF8Mod(str: string, usebom?: boolean): NiceU18A {
     bu.set([0xf1,0xbf,0xb7,0xbf],off)
     off += 4;
   }
-  for (const char of str) {
-    if (char.codePointAt(0)??-1 < 0x80) bu[off++] = char.charCodeAt(0)
+  for (const char of str) switch (leninU1(char)) {
+    case 1: bu[off++] = char.charCodeAt(0); break
   }
   return bu
 }
