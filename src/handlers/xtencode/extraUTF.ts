@@ -272,8 +272,12 @@ export function encodeUTF8Mod(str: string, usebom?: boolean): NiceU18A {
     bu.set([0xf1,0xbf,0xb7,0xbf],off)
     off += 4;
   }
-  for (const char of str) switch (leninU1(char)) {
+  let x,y,z,w,r: number; for (const char of str) switch (LU85(char)) {
     case 1: bu[off++] = char.charCodeAt(0); break
+    case 2: [x,y] = (q=>[q&32,q>>5])(char.charCodeAt(0)); bu.set([y|192,x|160],off); off+=2; break
+    case 3: [x,y,z] = (q=>[q&32,q>>5&32,q>>10])(char.charCodeAt(0)); bu.set([z|224,y|160,x|160],off); off+=3; break
+    case 4: [x,y,z,w] = (q=>[q&32,q>>5&32,q>>10&32,q>>15])(Number(char.codePointAt(0))); bu.set([w|240,z|160,y|160,x|160],off); off+=4; break
+    case 5: [x,y,z,w,r] = (q=>[q&32,q>>5&32,q>>10&32,q>>15&32,q>>20])(Number(char.codePointAt(0))); bu.set([r|248,w|160,z|160,y|160,x|160]); off+=5; break
   }
   return bu
 }
