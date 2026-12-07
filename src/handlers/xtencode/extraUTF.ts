@@ -245,10 +245,35 @@ function U7decode(str: string): string {
 
 // --- extension: UTF-EBCDIC --- //
 // from: UTR #16 (https://www.unicode.org/reports/tr16/tr16-8.html)
-export {encodeUTF8Mod, decodeUTF8Mod, encodeUTFEBCDIC, decodeUTFEBCDIC}
+// exports: encodeUTF8Mod, decodeUTF8Mod, encodeUTFEBCDIC, decodeUTFEBCDIC
 
 // rather than porting normal UTF-8 from ASCII to EBCDIC, UTR #16 defines a modified version, UTF-8-Mod
 // also, "EBCDIC" here is EBCDIC-1047, not EBCDIC-37.
 // UTF-8-Mod is a lot like UTF-8, but with 1 key difference.
 // UTF-8: up to X'7F' with 1 byte, 6 bits per continuation, max 4 bytes
 // UTF-8-Mod: up to X'9F' with 1 byte, 5 bits per continuation, max 5 bytes
+
+function LU85(str: string) {
+  let i = 0;
+  for (const char of Array.from(str, (x) => x.codePointAt(0))) if (typeof char == "number") {
+    if (char < 0xa0) i += 1;
+    else if (char < 0x3ff) i += 2
+    else if (char < 0x3fff) i += 3
+    else if (char < 0x3ffff) i += 4
+    else i += 5
+  }
+  return i
+}
+
+export function encodeUTF8Mod(str: string, usebom?: boolean): NiceU18A {
+  const bu = new Uint8Array(LU85(str) + (usebom ? 4 : 0))
+  let off = 0;
+  if (usebom) {
+    bu.set([0xf1,0xbf,0xb7,0xbf],off)
+    off += 4;
+  }
+  for (const char of str) {
+    if (char.codePointAt(0)??-1 < 0x80) bu[off++] = char.charCodeAt(0)
+  }
+  return bu
+}
