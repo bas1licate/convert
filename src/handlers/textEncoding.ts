@@ -2,6 +2,7 @@ import Formats from "src/Formats.ts";
 import type { FormatHandler, FileData, FileFormat } from "../FormatHandler.ts";
 import { decode, encode } from "src/common/index.ts";
 import { toUTF1, fromUTF1, toUTF7, fromUTF7 } from "./xtencode/extraUTF.ts";
+// import { encodeUTF8Mod, decodeUTF8Mod, encodeUTFEBCDIC, decodeUTFEBCDIC } from "./xtencode/extraUTF.ts"
 
 function hasPrefix(bytes: Uint8Array, prefix: number[]) {
   if (bytes.length < prefix.length) return false;
@@ -153,7 +154,7 @@ export default class textEncodingHandler implements FormatHandler {
           hasPrefix(inBytes, [0x2b, 0x2f, 0x76]) &&
           [0x38, 0x39, 0x2b, 0x2f].includes(inBytes[3]) // UTF-7 technically has several possible BOMs so
         ) {
-          text = fromUTF7(inBytes).replace(/^﻿/, "");
+          text = fromUTF7(inBytes).replace(/^﻿/, ""); // so then why do we even have the text.slice(1) thing then
         } else {
           // default to utf-8
           text = decodeUsingTextDecoder(inBytes, "utf-8");

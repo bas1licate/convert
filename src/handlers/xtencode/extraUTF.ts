@@ -242,3 +242,13 @@ function U7decode(str: string): string {
     res += String.fromCharCode((dcarr[i] << 8) | dcarr[i + 1]);
   return res;
 }
+
+// --- extension: UTF-EBCDIC --- //
+// from: UTR #16 (https://www.unicode.org/reports/tr16/tr16-8.html)
+export {encodeUTF8Mod, decodeUTF8Mod, encodeUTFEBCDIC, decodeUTFEBCDIC}
+
+// rather than porting normal UTF-8 from ASCII to EBCDIC, UTR #16 defines a modified version, UTF-8-Mod
+// also, "EBCDIC" here is EBCDIC-1047, not EBCDIC-37.
+// UTF-8-Mod is a lot like UTF-8, but with 1 key difference.
+// UTF-8: up to X'7F' with 1 byte, 6 bits per continuation, max 4 bytes
+// UTF-8-Mod: up to X'9F' with 1 byte, 5 bits per continuation, max 5 bytes
