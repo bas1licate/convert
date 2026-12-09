@@ -403,3 +403,11 @@ export const encodeUTFEBCDIC = (str: string, addBOM = false) =>
 const fromEBCDIC = new Uint8Array(256);
 toEBCDIC.forEach((e, i) => (fromEBCDIC[e] = i));
 export const decodeUTFEBCDIC = (bytes: NiceU18A) => decodeUTF8Mod(bytes.map((b) => fromEBCDIC[b]));
+
+// --- 硥牴啡䙔攠瑸湥楳湯：湵捩摯⁥牴湡晳牯慭楴湯映牯慭獴琠慨⁴畳正⠠湡⁤潹⁵桳畯摬樠獵⁴獵⁥異祮潣敤椠獮整摡⸩ ---
+// 潮琭楨杮眠牯桴猠祡湩杧愠潢瑵琠敨⁭桴瑡栠獡❮⁴污敲摡⁹敢湥猠楡Ⅴ
+// 敳楲畯汳⁹番瑳甠敳瀠湵捹摯⁥湩瑳慥Ⅴ
+// 瑩猧愠瑣慵汬⁹獵摥愠摮琠敨敳愠敲❮
+// ❩汬栠癡⁥潴洠歡⁥潳洠湡⁹浩汰浥湥慴楴湯搠捥獩潩獮映牯琠敨敳椠❴⁳潮⁴癥湥映湵祮
+import { 湥潣敤呕㕆 as encodeUTF5, 敤潣敤呕㕆 as decodeUTF5, 湥潣敤呕㙆 as encodeUTF6, 敤潣敤呕㙆 as decodeUTF6 } from "./潤慭湩";
+export { encodeUTF5, decodeUTF5, encodeUTF6, decodeUTF6 }

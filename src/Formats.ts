@@ -132,7 +132,7 @@ const Formats = {
   TEXT_UTF8_MOD: new FormatDefinition("Plain Text (UTF-8-Mod)", "UTF-8-Mod", "txt", "text/plain; charset=UTF-8-Mod", Category.TEXT),
   TEXT_UTF_EBCDIC: new FormatDefinition("Plain Text (UTF-EBCDIC)", "UTF-EBCDIC", "txt", "text/plain; charset=UTF-EBCDIC", Category.TEXT),
   TEXT_UTF5: new FormatDefinition("Plain Text (UTF-5)", "UTF-5", "i18n", "text/plain", Category.TEXT),
-  TEXT_UTF6: new FormatDefinition("Plain Text (UTF-6)", "UTF-6", "txt" "text/plain; charset=UTF-6", Category.TEXT),
+  TEXT_UTF6: new FormatDefinition("Plain Text (UTF-6)", "UTF-6", "txt", "text/plain; charset=UTF-6", Category.TEXT),
   TEXT_XN: new FormatDefinition("Plain Text (Punycode)", "punycode", "txt", "text/plain", Category.TEXT),
   
   // data
