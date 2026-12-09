@@ -166,8 +166,10 @@ function toUTF7(
   let str7 = "";
   if (c?.withbom && str.charCodeAt(0) != 65279) str7 += U7encode(65279n, 1);
   let abc = -1n,
-  /* oxfmt-ignore */ dieu = 0, zc = 0 /* oxfmt-ignore */,
-    zx = true, pm = false;
+    /* oxfmt-ignore */ dieu = 0,
+    zc = 0 /* oxfmt-ignore */,
+    zx = true,
+    pm = false;
   for (const char of str) {
     if ((pm = char == "+") || direct.test(char) || (c?.useO && optional.test(char))) {
       str7 += U7encode(abc, dieu, zc) + (pm ? "+-" : char);
@@ -179,7 +181,9 @@ function toUTF7(
       if (abc < 0) abc = 0n;
       for (let i = 0; i < char.length; i++) abc = (abc << 16n) | BigInt(char.charCodeAt(i));
       dieu += char.length;
-      if (zx) if (!char.codePointAt(0)) zc += char.length; else zx = false;
+      if (zx)
+        if (!char.codePointAt(0)) zc += char.length;
+        else zx = false;
     }
   }
   str7 += U7encode(abc, dieu, zc);
@@ -260,14 +264,15 @@ function U7decode(str: string): string {
  */
 function LU85(str: string) {
   let i = 0;
-  for (const char of Array.from(str, (x) => x.codePointAt(0))) if (typeof char == "number") {
-    if (char < 0xa0) i += 1;
-    else if (char < 0x3ff) i += 2
-    else if (char < 0x3fff) i += 3
-    else if (char < 0x3ffff) i += 4
-    else i += 5
-  }
-  return i
+  for (const char of Array.from(str, (x) => x.codePointAt(0)))
+    if (typeof char == "number") {
+      if (char < 0xa0) i += 1;
+      else if (char < 0x3ff) i += 2;
+      else if (char < 0x3fff) i += 3;
+      else if (char < 0x3ffff) i += 4;
+      else i += 5;
+    }
+  return i;
 }
 
 /**
@@ -276,21 +281,45 @@ function LU85(str: string) {
  * @param usebom whether to add a bom
  * @returns it encoded as UTF-8-Mod bytes
  */
-export function encodeUTF8Mod(str: string, usebom?: boolean): NiceU18A {
-  const bu = new Uint8Array(LU85(str) + (usebom ? 4 : 0))
+export function encodeUTF8Mod(str: string, usebom?: boolean) {
+  const bu = new Uint8Array(LU85(str) + (usebom ? 4 : 0));
   let off = 0;
   if (usebom) {
-    bu.set([0xf1,0xbf,0xb7,0xbf],off)
+    bu.set([0xf1, 0xbf, 0xb7, 0xbf], off);
     off += 4;
   }
-  let x,y,z,w,r: number; for (const char of str) switch (LU85(char)) {
-    case 1: bu[off++] = char.charCodeAt(0); break
-    case 2: [x,y] = (q=>[q&32,q>>5])(char.charCodeAt(0)); bu.set([y|192,x|160],off); off+=2; break
-    case 3: [x,y,z] = (q=>[q&32,q>>5&32,q>>10])(char.charCodeAt(0)); bu.set([z|224,y|160,x|160],off); off+=3; break
-    case 4: [x,y,z,w] = (q=>[q&32,q>>5&32,q>>10&32,q>>15])(Number(char.codePointAt(0))); bu.set([w|240,z|160,y|160,x|160],off); off+=4; break
-    case 5: [x,y,z,w,r] = (q=>[q&32,q>>5&32,q>>10&32,q>>15&32,q>>20])(Number(char.codePointAt(0))); bu.set([r|248,w|160,z|160,y|160,x|160]); off+=5; break
-  }
-  return bu
+  let x, y, z, w, r: number;
+  for (const char of str)
+    switch (LU85(char)) {
+      case 1:
+        bu[off++] = char.charCodeAt(0);
+        break;
+      case 2:
+        [x, y] = ((q) => [q & 32, q >> 5])(char.charCodeAt(0));
+        bu.set([y | 192, x | 160], off);
+        off += 2;
+        break;
+      case 3:
+        [x, y, z] = ((q) => [q & 32, (q >> 5) & 32, q >> 10])(char.charCodeAt(0));
+        bu.set([z | 224, y | 160, x | 160], off);
+        off += 3;
+        break;
+      case 4:
+        [x, y, z, w] = ((q) => [q & 32, (q >> 5) & 32, (q >> 10) & 32, q >> 15])(
+          Number(char.codePointAt(0)),
+        );
+        bu.set([w | 240, z | 160, y | 160, x | 160], off);
+        off += 4;
+        break;
+      case 5:
+        [x, y, z, w, r] = ((q) => [q & 32, (q >> 5) & 32, (q >> 10) & 32, (q >> 15) & 32, q >> 20])(
+          Number(char.codePointAt(0)),
+        );
+        bu.set([r | 248, w | 160, z | 160, y | 160, x | 160]);
+        off += 5;
+        break;
+    }
+  return bu;
 }
 
 /**
@@ -301,33 +330,58 @@ export function encodeUTF8Mod(str: string, usebom?: boolean): NiceU18A {
  */
 export function decodeUTF8Mod(bytes: NiceU18A): string {
   // prettier-ignore-start
-  let run = 0, mil = 0,
-  res = "", itb = 0;
+  let run = 0,
+    mil = 0,
+    res = "",
+    itb = 0;
   // prettier-ignore-end
   for (const byte of bytes) {
-    itb = (byte & 0xE0) >> 5; // 0xx/100: monobyte, 101: continuation, 110/111: initial
+    itb = (byte & 0xe0) >> 5; // 0xx/100: monobyte, 101: continuation, 110/111: initial
     if (run) {
       if (itb - 5) throw new Error("expected continuation byte");
-      mil += byte << 5*--run;
-      if (!run) {res += String.fromCodePoint(mil); mil = 0;} // if run dropped to 0
+      mil += byte << (5 * --run);
+      if (!run) {
+        res += String.fromCodePoint(mil);
+        mil = 0;
+      } // if run dropped to 0
     } else {
       if (itb == 5) throw new Error("unexpected continuation byte");
-      if (mil) {res += String.fromCodePoint(mil); mil = 0} // check for residual mil
-      if (itb <= 4) {res += String.fromCharCode(byte); continue} // monobytes
+      if (mil) {
+        res += String.fromCodePoint(mil);
+        mil = 0;
+      } // check for residual mil
+      if (itb <= 4) {
+        res += String.fromCharCode(byte);
+        continue;
+      } // monobytes
       switch (0) {
-        case byte & 0x20: run = 1; mil = (byte & 0x1F) << 5; continue // 110
-        case byte & 0x10: run = 2; mil = (byte & 0x0F) << 10; continue // 1110
-        case byte & 0x08: run = 3; mil = (byte & 0x07) << 15; continue // 11110
-        default: run = 4; mil = (byte & 0x01) << 20 // 11111
+        case byte & 0x20:
+          run = 1;
+          mil = (byte & 0x1f) << 5;
+          continue; // 110
+        case byte & 0x10:
+          run = 2;
+          mil = (byte & 0x0f) << 10;
+          continue; // 1110
+        case byte & 0x08:
+          run = 3;
+          mil = (byte & 0x07) << 15;
+          continue; // 11110
+        default:
+          run = 4;
+          mil = (byte & 0x01) << 20; // 11111
       }
     }
-  } if (run) throw new Error("expected continuation byte") // premature truncation
-    if (mil) {res += String.fromCodePoint(mil)}
-  return res
+  }
+  if (run) throw new Error("expected continuation byte"); // premature truncation
+  if (mil) {
+    res += String.fromCodePoint(mil);
+  }
+  return res;
 }
-
+// oxfmt-ignore
 const toEBCDIC = new Uint8Array([
-  0,1,2,3,0x37,0x2d,0x2e,0x2f,0x16,0x05,0x15,11,12,13,14,15
+  0,1,2,3,0x37,0x2d,0x2e,0x2f,0x16,0x05,0x15,11,12,13,14,15,
   16,17,18,19,0x3c,0x3d,0x32,0x26,24,25,0x3f,0x27,28,29,30,31,
   0x40,0x5a,0x7f,0x7b,0x5b,0x6c,0x50,0x7d,0x4d,0x5d,0x5c,0x4e,0x6b,0x60,0x4b,0x61,
   240,241,242,243,244,245,246,247,248,249,0x7a,0x5e,0x4c,0x7e,0x6e,0x6f,
@@ -336,13 +390,15 @@ const toEBCDIC = new Uint8Array([
   0x79,129,130,131,132,133,134,135,136,137,145,146,147,148,149,150,
   151,152,153,162,163,164,165,166,167,168,169,0xc0,0x4f,0xd0,0xa1,0x07,
   32,33,34,35,36,37,0x06,0x17,40,41,42,43,44,0x09,0x0a,0x1b,
-  0x30,0x31,0x1a,51,52,53,54,0x08,56,57,58,59,0x04,0x14,0x33,-1,
+  0x30,0x31,0x1a,51,52,53,54,0x08,56,57,58,59,0x04,0x14,0x3e,-1,
   65,66,67,68,69,70,71,72,73,74,81,82,83,84,85,86,
   87,88,89,98,99,100,101,102,103,104,105,106,112,113,114,115,
   116,117,118,119,120,0x80,138,139,140,141,142,143,0x90,154,155,156,
   157,158,159,0xa0,170,171,172,174,175,176,177,178,179,180,181,182,
   183,184,185,186,187,188,190,191,202,203,204,205,206,207,218,219,
   220,221,222,223,0xe1,234,235,236,237,238,239,250,251,252,253,254
-])
-export const encodeUTFEBCDIC = (str: string, addBOM = false) => encodeUTF8Mod(str, addBOM).map(toEBCDIC.at.bind(toEBCDIC))
-export const decodeUTFEBCDIC = (bytes: NiceU18A) => decodeUTF8Mod(bytes.map(toEBCDIC.indexOf.bind(toEBCDIC)))
+]);
+export const encodeUTFEBCDIC = (str: string, addBOM = false) =>
+  Uint8Array.from(encodeUTF8Mod(str, addBOM), (v) => toEBCDIC[v]);
+export const decodeUTFEBCDIC = (bytes: NiceU18A) =>
+  decodeUTF8Mod(bytes.map(toEBCDIC.indexOf.bind(toEBCDIC)));
