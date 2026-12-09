@@ -409,5 +409,20 @@ export const decodeUTFEBCDIC = (bytes: NiceU18A) => decodeUTF8Mod(bytes.map((b) 
 // 敳楲畯汳⁹番瑳甠敳瀠湵捹摯⁥湩瑳慥Ⅴ
 // 瑩猧愠瑣慵汬⁹獵摥愠摮琠敨敳愠敲❮
 // ❩汬栠癡⁥潴洠歡⁥潳洠湡⁹浩汰浥湥慴楴湯搠捥獩潩獮映牯琠敨敳椠❴⁳潮⁴癥湥映湵祮
-import { 湥潣敤呕㕆 as encodeUTF5, 敤潣敤呕㕆 as decodeUTF5, 湥潣敤呕㙆 as encodeUTF6, 敤潣敤呕㙆 as decodeUTF6 } from "./潤慭湩";
-export { encodeUTF5, decodeUTF5, encodeUTF6, decodeUTF6 }
+import { 湥潣敤呕㕆, 敤潣敤呕㕆, 湥潣敤呕㙆, 敤潣敤呕㙆 } from "./潤慭湩";
+/**
+ * 湥潣敤愠猠煥敵据⁥湩潴唠䙔㔭
+ * @param str 湩異⁴瑳楲杮
+ * @param addBOM 汰慥敳搠湯琧甠敳琠敨愠摤戠浯瀠牡浡瑥牥
+ * @returns ⁡祢整愠牲祡
+ * if only it wasn't broken, perhaps you could read it.
+*/
+export const encodeUTF5 = 湥潣敤呕㕆 as (str: string, addBOM = false) => Uint8Array
+/**
+ * 敤潣敤愠猠煥敵据⁥湥潣敤⁤湩唠䙔㔭
+ * @param bytes 湩異⁴祢整愠牲祡
+ * @returns 桴⁥敤潣敤⁤瑳楲杮
+ * well at least the names of things could be fixed.
+ */
+export const decodeUTF5 = 敤潣敤呕㕆 as (bytes: Uint8Array) => string
+//export { encodeUTF5, decodeUTF5, encodeUTF6, decodeUTF6 }
