@@ -1,7 +1,7 @@
 import type { FileData, FileFormat, FormatHandler } from "../FormatHandler.ts";
 
 import Formats from "src/Formats.ts";
-import { InitializationError } from "src/errors.ts";
+import { BadMagicError, InitializationError } from "src/errors.ts";
 import { canvasToBlob, createCanvas, type CanvasBundle } from "src/common/canvas.ts";
 
 class xcursorHandler implements FormatHandler {
@@ -29,7 +29,7 @@ class xcursorHandler implements FormatHandler {
     if (!this.ready || !this.#bundle) {
       throw new InitializationError("Handler not initialized.");
     }
-    const { canvas, ctx } = this.#bundle;
+    const { canvas, canvasCtx } = this.#bundle;
     if (
       inputFormat.internal !== "xcur" ||
       outputFormat.internal === "xcur" ||
@@ -53,8 +53,7 @@ class xcursorHandler implements FormatHandler {
         .map((c) => String.fromCharCode(c))
         .join("");
       if (magic !== "Xcur") {
-        console.error("File is not an X11 cursor.");
-        continue;
+        throw new BadMagicError(`${inputFile.name} is not an X11 cursor.`);
       }
 
       // Table of contents
@@ -88,7 +87,7 @@ class xcursorHandler implements FormatHandler {
         canvas.height = height;
 
         const imageData = new ImageData(pixels, width, height);
-        ctx.putImageData(imageData, 0, 0);
+        canvasCtx.putImageData(imageData, 0, 0);
 
         const bytes = await canvasToBlob(this.#bundle, outputFormat.mime);
         const name = `${inputFile.name}_${i}.${outputFormat.extension}`;

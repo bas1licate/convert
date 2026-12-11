@@ -14,7 +14,7 @@ import { Converter } from "./Converter.js";
 import ConverterWorker from "./Converter.js?worker";
 import { CurrentPage, LoadingToolsText, Pages } from "./ui/AppState.js";
 import { signal } from "@preact/signals";
-import { Mode, ModeEnum } from "./ui/ModeStore.js";
+import { DataSaver, Mode, ModeEnum } from "./ui/SettingsStore.js";
 import { ProgressStore, relayPortProgress } from "./ui/ProgressStore.js";
 import { detectFormats } from "./detectFormat.js";
 import { SpecialFormats } from "./Formats.js";
@@ -27,6 +27,9 @@ export type ConversionOption = ConversionOptionsMap extends Map<infer K, infer V
 
 export const ConversionOptions: ConversionOptionsMap = new Map();
 
+/** Goes up whenever the known formats change, which also invalidates running path searches. */
+export const FormatListVersion = signal(0);
+
 export const SelectedFiles = signal<FileRecord>({});
 
 export function goToUploadHome(): void {
@@ -36,11 +39,8 @@ export function goToUploadHome(): void {
 
 window.handlerDefs = [];
 
-// if we dont have offscreencanvas, dont use workers
-const nativeWorkerCanvas =
-  typeof OffscreenCanvas !== "undefined" &&
-  typeof OffscreenCanvas.prototype.transferToImageBitmap === "function";
-let useWorkers = false;
+/** Whether conversions can run off the main thread. Only known once the graph is ready. */
+export let useWorkers = false;
 
 async function createGraph() {
   let worker: Worker | undefined;
@@ -65,7 +65,7 @@ async function createGraph() {
     return graph;
   } catch (error) {
     worker?.terminate();
-    console.info("Using main-thread conversion fallback", error);
+    console.log("Using main-thread conversion fallback", error);
     const { TraversionGraph } = await import("./TraversionGraph.js");
     return new TraversionGraph();
   } finally {
@@ -89,13 +89,11 @@ async function getOrCreateConversionWorker(handler: HandlerName) {
   let worker: Worker | undefined;
   promise = (async () => {
     if (!window.baseUrl) throw new Error("must have baseurl on window!");
-    if (!window.handlerDefs.length) throw new Error("handler defs must be initialized!");
 
     worker = new ConverterWorker();
     const RemoteConverter = comlink.wrap<typeof Converter>(worker);
     const name = `web_worker_${handler}`;
     const converter = await new RemoteConverter(name, window.baseUrl);
-    await converter.init(window.handlerDefs);
     return { converter, worker, name };
   })();
   promise.catch(() => {
@@ -111,7 +109,7 @@ async function tryKillConversionWorker(handler: HandlerName) {
   if (!entry) return false;
   converterWorkers.delete(handler);
   entry.worker.terminate();
-  console.log(`Terminated ${entry.name}.`);
+  console.debug(`Terminated ${entry.name}.`);
   return true;
 }
 
@@ -119,12 +117,20 @@ window.printSupportedFormatCache = () => {
   return JSON.stringify(window.handlerDefs, null, 2);
 };
 
-async function buildOptionList() {
+let handlerSizes: Record<string, number> | undefined;
+
+async function initGraph() {
+  if (!handlerSizes) return; // not loaded yet, buildOptionList will init
+  await window.traversionGraph.init(window.handlerDefs, {
+    handlerSizes,
+    dataSaver: DataSaver.value,
+  });
+}
+
+DataSaver.subscribe(() => void initGraph());
+
+function updateConversionOptions() {
   ConversionOptions.clear();
-
-  await graphReady;
-  await ensureDefinitions(window.handlerDefs);
-
   for (const handler of window.handlerDefs) {
     if (!handler.supportedFormats) {
       console.warn(`Handler "${handler.name}" doesn't support any formats`);
@@ -136,10 +142,31 @@ async function buildOptionList() {
       ConversionOptions.set(format, handler);
     }
   }
+  FormatListVersion.value++;
+}
 
-  await window.traversionGraph.init(window.handlerDefs);
+/**
+ * Corrects a definition that didn't match what the handler supports. A handler that failed to
+ * initialize has no formats left, so nothing uses it again until the page is reloaded.
+ */
+async function replaceDefinition(updatedDef: HandlerDefinition) {
+  window.handlerDefs = window.handlerDefs.map((def) =>
+    def.name === updatedDef.name ? updatedDef : def,
+  );
+  updateConversionOptions();
+  await initGraph();
+  if (!updatedDef.supportedFormats?.length) await tryKillConversionWorker(updatedDef.name);
+}
 
-  converterMain.init(window.handlerDefs);
+async function buildOptionList() {
+  await graphReady;
+  await ensureDefinitions(window.handlerDefs);
+  updateConversionOptions();
+
+  handlerSizes = await fetch("handler-sizes.json")
+    .then((r) => (r.ok ? r.json() : {}))
+    .catch(() => ({}));
+  await initGraph();
 
   LoadingToolsText.value = undefined;
 }
@@ -165,6 +192,7 @@ async function attemptConvertPath(
   originalFiles: FileData[],
   path: ConvertPathNode[],
   abort?: AbortSignal,
+  stepsDone = 0,
 ) {
   const pathString = path.map((c) => c.format.format).join(" → ");
 
@@ -189,20 +217,24 @@ async function attemptConvertPath(
     }
   }
 
-  ProgressStore.progress(`Trying ${pathString}...`, 0);
+  // add one more step for anyoutput
+  const openEnded = path.at(-1)!.format.mime === SpecialFormats.ANY.mime;
+  const totalSteps = stepsDone + path.length - 1 + (openEnded ? 1 : 0);
+  ProgressStore.progress(`Trying ${pathString}...`, stepsDone / totalSteps);
 
   let files = originalFiles;
 
-  const totalSteps = path.length - 1;
   for (let i = 0; i < path.length - 1; i++) {
     if (!abort) abort = ProgressStore.controller.signal;
     abort.throwIfAborted();
 
-    const handlerDef = path[i + 1].handler;
+    // The path may have been made before the definition was updated.
+    const { name } = path[i + 1].handler;
+    const handlerDef = window.handlerDefs.find((def) => def.name === name) ?? path[i + 1].handler;
     const channel = new MessageChannel();
     const sendAbort = () => channel.port1.postMessage("abort");
     abort.addEventListener("abort", sendAbort, { once: true });
-    relayPortProgress(channel.port1, handlerDef.name);
+    relayPortProgress(channel.port1, handlerDef.name, stepsDone + i, totalSteps);
 
     const { promise: aborter, resolve: resolveAborter } = Promise.withResolvers<"killed">();
 
@@ -213,11 +245,11 @@ async function attemptConvertPath(
 
     try {
       const converter =
-        handlerDef.offload !== false && useWorkers && nativeWorkerCanvas
+        handlerDef.offload !== false && useWorkers
           ? (await getOrCreateConversionWorker(handlerDef.name)).converter
           : converterMain;
 
-      console.log(`Chose converter ${await converter.name} for ${handlerDef.name}`);
+      console.debug(`Chose converter ${await converter.name} for ${handlerDef.name}`);
 
       if (converter === converterMain) await new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -231,7 +263,7 @@ async function attemptConvertPath(
           handlerDef,
           [path[i], path[i + 1]],
           comlink.transfer(files, [...new Set([...files].map((file) => file.bytes.buffer))]),
-          { currentStep: i + 1, totalSteps },
+          { currentStep: stepsDone + i + 1, totalSteps },
           comlink.transfer(channel.port2, [channel.port2]),
         ),
         aborter,
@@ -244,7 +276,17 @@ async function attemptConvertPath(
         throw new DOMException("This operation was aborted", "AbortError");
       }
 
-      files = result;
+      if (result.updatedDef) {
+        // A cancelled conversion says nothing about the handler.
+        abort.throwIfAborted();
+        await replaceDefinition(result.updatedDef);
+      }
+      if (!result.files) {
+        await markDeadEnd(path.slice(0, i + 2));
+        return null;
+      }
+
+      files = result.files;
     } catch (e) {
       if (e instanceof Error && e.name === "AbortError") {
         throw e;
@@ -252,11 +294,15 @@ async function attemptConvertPath(
 
       abort.throwIfAborted();
 
+      const failure = `Conversion path failed: ${pathString} (${handlerDef.name}: ${path[i].format.format} → ${path[i + 1].format.format})`;
       ProgressStore.log(
-        `Conversion path failed: ${pathString} (${handlerDef.name}: ${path[i].format.format} → ${path[i + 1].format.format}): ${e instanceof Error ? e.message : String(e)}`,
+        `${failure}: ${e instanceof Error ? e.message : String(e)}`,
         "error",
         handlerDef.name,
+        false,
       );
+      // The panel only gets the message, the console also gets the stack.
+      console.error(`[${handlerDef.name}] ${failure}:`, e);
 
       await markDeadEnd(path.slice(0, i + 2));
 
@@ -327,6 +373,7 @@ interface SearchContext {
   depth: number;
   settings: ConvertOptions;
   strict: boolean;
+  stepsDone: number;
 }
 
 /**
@@ -364,6 +411,7 @@ async function continueFromAny(
       const rest = await searchAndConvert(group.files, group.node, to, {
         ...search,
         depth: search.depth + 1,
+        stepsDone: search.stepsDone + path.length - 1,
       });
       if (rest) result = { files: rest.files, path: prefix.concat(rest.path.slice(1)) };
     }
@@ -400,7 +448,8 @@ async function searchAndConvert(
   to: ConvertPathNode,
   search: SearchContext,
 ): Promise<{ files: FileData[]; path: ConvertPathNode[] } | null> {
-  const { abort, depth, settings, strict } = search;
+  const { abort, depth, settings, strict, stepsDone } = search;
+  const version = FormatListVersion.value;
   const cancel = new MessageChannel();
   const sendCancel = () => cancel.port1.postMessage("abort");
   if (abort.aborted) sendCancel();
@@ -416,6 +465,9 @@ async function searchAndConvert(
       comlink.transfer(cancel.port2, [cancel.port2]),
     );
     while (true) {
+      // The graph was rebuilt, so this search is no longer valid.
+      if (FormatListVersion.value !== version)
+        return await searchAndConvert(files, from, to, search);
       const { value: path, done } = await paths.next();
       abort.throwIfAborted();
       if (done) return null;
@@ -426,14 +478,14 @@ async function searchAndConvert(
       }
       if (openEnded) {
         // The settings are for the real output, which the rest of the path produces.
-        const attempt = await attemptConvertPath(files, path, abort);
+        const attempt = await attemptConvertPath(files, path, abort, stepsDone);
         if (!attempt) continue;
         const result = await continueFromAny(attempt.files, path, to, search);
         if (result) return result;
         continue;
       }
       const distributed = distributeOptions(path, settings);
-      const attempt = await attemptConvertPath(files, distributed.path, abort);
+      const attempt = await attemptConvertPath(files, distributed.path, abort, stepsDone);
       if (!attempt) continue;
       if (distributed.unsupported.length) {
         ProgressStore.log(
@@ -460,7 +512,7 @@ window.tryConvertByTraversing = async function (
 ) {
   deadEndAttempts = [];
   await window.traversionGraph.clearDeadEndPaths();
-  const search = { abort, depth: 0, settings, strict: false };
+  const search = { abort, depth: 0, settings, strict: false, stepsDone: 0 };
   if (!Object.keys(settings).length) return searchAndConvert(files, from, to, search);
 
   // First only take paths that honour every setting, then settle for whatever converts.
@@ -511,9 +563,11 @@ async function initSupportedFormats() {
   } catch (e) {
     console.error("Failed to build initial format list.", e);
     LoadingToolsText.value = "Could not load formats.";
+    throw e;
   }
 }
 
-void initSupportedFormats();
+window.formatsReady = initSupportedFormats();
+window.formatsReady.catch(() => {}); // already reported
 
 console.debug(ConversionOptions);
