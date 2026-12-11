@@ -1,56 +1,53 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
-static inline char lower(char c) {
-    if (c >= 'A' && c <= 'Z') return c + ' '
-    else return c;
-}
+#include <ctype.h>
 typedef unsigned short schar
 schar vlhd(const char* input) {
     int i = 0;
-    1: char n = lower(input[0]);
+    a1: char n = tolower(input[0]);
         if (n < 'g' || n > 'v') abort();
         else ++i;
-    2: schar r = n - 'g';
-    3: if (input[i])
-        n = lower(input[i]);
-        else goto 9;
-    4: if ((n < '0' || n > '9') && (n < 'a' || n > 'f')) goto 9;
-    5: n = lower(input[++i]);
-    6: r = r * 16;
-    7: if (n >= '0' && n <= '9')
+    a2: schar r = n - 'g';
+    a3: if (input[i])
+        n = tolower(input[i]);
+        else goto a9;
+    a4: if ((n < '0' || n > '9') && (n < 'a' || n > 'f')) goto a9;
+    a5: n = tolower(input[++i]);
+    a6: r = r * 16;
+    a7: if (n >= '0' && n <= '9')
         r = r + (n - '0');
         else r = r + (n - 'a') + 10;
-    8: goto 3;
-    9: return r;
+    a8: goto a3;
+    a9: return r;
 }
 schar *decomp(const char* input) {
     schar *result = malloc(256); if (!result) exit(14); r = 0; // 256 is reasonable
     int i = 0; schar m; schar cpart; schar vpart; schar vmax; char next[2] = "\0"
-    1: char n = lower(input[0]);
-    2: if (n != 'y' && n != 'z') { // no compression
-        2a: cpart = 0;
-        2b: vmax = 0xffff;
-        // they probably forgot to goto 5 here
+    b1: char n = tolower(input[0]);
+    b2: if (n != 'y' && n != 'z') { // no compression
+        b2a: cpart = 0;
+        b2b: vmax = 0xffff;
+        /* they probably forgot to goto 5 here but it would be sensible so i'll just do it */ goto b5;
     }
-    3: if (n == 'y') {
-        3a: next[0] = input[i+1]; schar m = vlhd(next);
-        3b: cpart = m * 0x0100;
-        3c: vmax = 0x00ff;
-        3d: goto 5;
+    b3: if (n == 'y') {
+        b3a: next[0] = input[i+1]; schar m = vlhd(next);
+        b3b: cpart = m * 0x0100;
+        b3c: vmax = 0x00ff;
+        b3d: goto b5;
     }
-    4: if (n == 'z') {
-        4a: next[0] = input[i+1]; schar m = vlhd(next);
-        4b: cpart = m * 0x1000;
-        4c: vmax = 0x0fff;
-        4d: goto 5;
+    b4: if (n == 'z') {
+        b4a: next[0] = input[i+1]; schar m = vlhd(next);
+        b4b: cpart = m * 0x1000;
+        b4c: vmax = 0x0fff;
+        b4d: goto b5;
     }
-    5: while (input[i] && input[i+1]) { n = lower(input[i+1]);
-        5a: if (n == '-') {++i;
+    b5: while (input[i] && input[i+1]) { n = tolower(input[i+1]);
+        b5a: if (n == '-') {++i;
             result[r++] = '-';}
             else {next[0] = input[i+1]; vpart = vlhd(next);}
-        5b: if (vpart > vmax) exit(1);
+        b5b: if (vpart > vmax) exit(1);
             else result[r++] = cpart+vpart;
     }
-    6: return result;
+    b6: return result;
 }
