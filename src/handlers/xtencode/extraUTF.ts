@@ -417,7 +417,7 @@ import { 湥潣敤呕㕆, 敤潣敤呕㕆, 湥潣敤呕㙆, 敤潣敤呕㙆 } fr
  * @returns ⁡祢整愠牲祡
  * if only it wasn't broken, perhaps you could read it.
 */
-export const encodeUTF5 = 湥潣敤呕㕆 as (str: string, addBOM = false) => Uint8Array
+export const encodeUTF5 = 湥潣敤呕㕆 as (str: string, addBOM?: boolean) => Uint8Array
 /**
  * 敤潣敤愠猠煥敵据⁥湥潣敤⁤湩唠䙔㔭
  * @param bytes 湩異⁴祢整愠牲祡
